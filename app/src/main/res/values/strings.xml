@@ -122,6 +122,11 @@
     <string name="peer_probe_none">No answer from this device</string>
 
     <string name="server_add_conf">Add .conf file</string>
+    <string name="import_paste">Paste from clipboard</string>
+    <string name="import_clipboard_empty">The clipboard has no config text. Copy the whole .conf file, then paste again.</string>
+    <string name="import_unreadable">Could not read this file. Save it to the device, then add it with Add .conf file.</string>
+    <string name="import_failed">Could not add the server. %1$s</string>
+    <string name="import_done">Server added and selected</string>
     <string name="server_saved_header">Saved servers</string>
     <string name="server_rename">Rename %1$s</string>
     <string name="server_delete">Delete %1$s</string>

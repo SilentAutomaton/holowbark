@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
@@ -34,10 +35,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.holowbark.R
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import net.holowbark.config.AwgConfigParseException
 import net.holowbark.config.parseAwgConf
 import net.holowbark.config.toConfString
 import net.holowbark.ui.TunnelViewModel
@@ -71,21 +72,10 @@ fun ImportScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val text = runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-        }.getOrNull()
-
-        if (text == null) { errorText = "Could not read file"; return@rememberLauncherForActivityResult }
-
-        val config = try {
-            parseAwgConf(text)
-        } catch (e: AwgConfigParseException) {
-            errorText = "Invalid .conf: ${e.message}"; return@rememberLauncherForActivityResult
-        } catch (e: Exception) {
-            errorText = "Parse error: ${e.message}"; return@rememberLauncherForActivityResult
-        }
-        vm.saveAwgConfig(config, text, confName(context, uri) ?: config.endpoint)
-        onImported()
+        val text = readConf(context, uri)
+        errorText = if (text == null) context.getString(R.string.import_unreadable)
+            else vm.importConf(text, confName(context, uri))
+        if (errorText == null) onImported()
     }
 
     errorText?.let { msg ->
@@ -110,6 +100,19 @@ fun ImportScreen(
                     Icon(Icons.Default.FileOpen, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.server_add_conf))
+                }
+                OutlinedButton(
+                    onClick = {
+                        val text = context.clipboardText()
+                        errorText = if (text == null) context.getString(R.string.import_clipboard_empty)
+                            else vm.importConf(text, null)
+                        if (errorText == null) onImported()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Default.ContentPaste, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.import_paste))
                 }
                 // Lying down there is no height to share with the config, which the
                 // list would squeeze to nothing, so it moves to the second column.
@@ -158,8 +161,31 @@ fun ImportScreen(
     }
 }
 
+/** A .conf is a few hundred bytes; anything this large is some other file. */
+internal const val MAX_CONF_BYTES = 64 * 1024
+
+/** The file's text, or null when it cannot be read or is too large to be a config. */
+internal fun readConf(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val buf = ByteArray(MAX_CONF_BYTES + 1)
+        var n = 0
+        while (n < buf.size) {
+            val read = input.read(buf, n, buf.size - n)
+            if (read < 0) break
+            n += read
+        }
+        if (n > MAX_CONF_BYTES) null else String(buf, 0, n)
+    }
+}.getOrNull()
+
+private fun Context.clipboardText(): String? =
+    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+        ?.takeIf { it.itemCount > 0 }
+        ?.getItemAt(0)?.coerceToText(this)?.toString()
+        ?.takeIf { it.isNotBlank() && it.length <= MAX_CONF_BYTES }
+
 /** The picked file's name without `.conf`, which is how the user already knows it. */
-private fun confName(context: Context, uri: Uri): String? =
+internal fun confName(context: Context, uri: Uri): String? =
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { if (it.moveToFirst()) it.getString(0) else null }
         ?.removeSuffix(".conf")

@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import net.holowbark.AppLogger
 import net.holowbark.config.AwgConfig
+import net.holowbark.config.AwgConfigParseException
 import net.holowbark.config.parseAwgConf
 import net.holowbark.config.toConfString
 import net.holowbark.peers.PeerDatabase
@@ -185,6 +186,19 @@ class TunnelViewModel(app: Application) : AndroidViewModel(app) {
     fun saveAwgConfig(config: AwgConfig, rawText: String, name: String) {
         setAwgConfs(_awgConfs.value + (name to rawText))
         activateAwgConfig(config, rawText, name)
+    }
+
+    /** Saves [text] as the selected server and returns null, or returns why it cannot. */
+    fun importConf(text: String, name: String?): String? {
+        val config = try {
+            parseAwgConf(text)
+        } catch (e: AwgConfigParseException) {
+            return "Invalid .conf: ${e.message}"
+        } catch (e: Exception) {
+            return "Parse error: ${e.message}"
+        }
+        saveAwgConfig(config, text, name ?: config.endpoint)
+        return null
     }
 
     /** Takes effect at the next connect, like every other change to the tunnel. */
@@ -413,6 +427,8 @@ class TunnelViewModel(app: Application) : AndroidViewModel(app) {
     fun removePeer(address: String) = unselectPeers(listOf(address))
 
     fun clearError() { _errorMessage.value = null }
+
+    fun showError(message: String) { _errorMessage.value = message }
 
     fun toggleYggDns() {
         val enabled = !_yggDnsEnabled.value

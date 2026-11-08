@@ -2,20 +2,27 @@ package net.holowbark
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import net.holowbark.ui.AppNavHost
 import net.holowbark.ui.HolowbarkTheme
 import net.holowbark.ui.TunnelViewModel
+import net.holowbark.ui.screens.MAX_CONF_BYTES
+import net.holowbark.ui.screens.confName
+import net.holowbark.ui.screens.readConf
 
 class MainActivity : ComponentActivity() {
     // Not set from setContent: an activity result can arrive before the first composition.
@@ -34,12 +41,34 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
+        // A recreated activity would import the same file a second time.
+        if (savedInstanceState == null) importFrom(intent)
         setContent {
             val oled by vm.oledTheme.collectAsState()
             HolowbarkTheme(oled = oled) {
                 AppNavHost(vm = vm, onRequestVpnPermission = ::requestVpnPermission)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        importFrom(intent)
+    }
+
+    /** A .conf another app opened with this one or shared to it, as a file or as text. */
+    private fun importFrom(intent: Intent) {
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> return
+        }
+        val text = if (uri != null) readConf(this, uri)
+            else intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.length <= MAX_CONF_BYTES }
+        val error = if (text == null) getString(R.string.import_unreadable)
+            else vm.importConf(text, uri?.let { confName(this, it) })
+        if (error != null) vm.showError(getString(R.string.import_failed, error))
+        else Toast.makeText(this, R.string.import_done, Toast.LENGTH_SHORT).show()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
