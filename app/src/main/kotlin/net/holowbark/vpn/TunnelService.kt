@@ -504,6 +504,9 @@ class TunnelService : VpnService() {
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .setMtu(mtu)
+        // From API 29 a VPN is metered unless it says otherwise, and every
+        // download would then wait for a Wi-Fi the phone is already on.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
 
         // The WG client address from the config, e.g. "10.9.0.2/32".
         val clientAddress = awgConfig?.address
