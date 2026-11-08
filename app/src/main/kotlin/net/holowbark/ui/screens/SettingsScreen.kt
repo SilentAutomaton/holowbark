@@ -1,5 +1,8 @@
 package net.holowbark.ui.screens
 
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -93,6 +97,8 @@ fun SettingsScreen(
                 checked = yggDns,
                 onToggle = vm::toggleYggDns,
             )
+            // Below API 29 the service cannot tell an Always-On start from the others.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) AlwaysOnRow()
             SwitchRow(
                 icon = Icons.Default.Contrast,
                 title = stringResource(R.string.oled_title),
@@ -125,6 +131,18 @@ private fun bypassSummary(apps: Int, subnets: Int, allowList: Boolean): String {
     if (!allowList || apps == 0) return stringResource(R.string.split_summary, appCount, subnetCount)
     if (subnets == 0) return stringResource(R.string.split_summary_inside, appCount)
     return stringResource(R.string.split_summary_inside_subnets, appCount, subnetCount)
+}
+
+/** Android owns Always-On and lockdown, so the row only leads to its screen. */
+@Composable
+private fun AlwaysOnRow() {
+    val context = LocalContext.current
+    SettingsRow(
+        icon = Icons.Default.Shield,
+        title = stringResource(R.string.always_on_title),
+        subtitle = stringResource(R.string.always_on_subtitle),
+        onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } },
+    )
 }
 
 @Composable

@@ -53,6 +53,8 @@ so the transport that carries the tunnel does not run through it.
   Plain WireGuard configs are the tested path.
 - Android 8.0 (API 26) and later. Below API 33 the peer exclusions are expressed as
   split routes, which is slower to set up but works the same.
+- Always-On VPN works from Android 10 (API 29): after a reboot the tunnel starts
+  with the saved server and peers, without opening the app.
 - The tunnel is only as reachable as the overlay: with no connected Yggdrasil
   peers, nothing connects. Ten or more peers is a reasonable starting point.
 - When the settings name apps, the app checks who owns each new connection.

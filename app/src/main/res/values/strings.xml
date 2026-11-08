@@ -75,6 +75,9 @@
     <string name="net_checks_offline">Connect first. Both checks go through the mesh.</string>
     <string name="net_probe_caption">Asks the server to identify itself over the overlay. It answers without a tunnel, so a reply here with a failing ping means the tunnel is what is broken.</string>
 
+    <string name="always_on_title">Always-on VPN</string>
+    <string name="always_on_subtitle">Reconnects after a restart and can block traffic while the tunnel is down. Opens Android\'s VPN settings.</string>
+
     <string name="dns_title">Yggdrasil DNS</string>
     <string name="dns_subtitle">.ygg names resolve through the mesh. All other names go to your server\'s DNS.</string>
 
