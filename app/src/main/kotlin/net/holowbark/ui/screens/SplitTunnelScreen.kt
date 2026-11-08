@@ -30,7 +30,9 @@ import androidx.core.graphics.drawable.toBitmap
 import net.holowbark.R
 import net.holowbark.ui.Hint
 import net.holowbark.ui.InstalledApp
+import net.holowbark.ui.LAN_SUBNETS
 import net.holowbark.ui.SectionHeader
+import net.holowbark.ui.SwitchRow
 import net.holowbark.ui.TunnelViewModel
 import net.holowbark.ui.contentWidth
 import net.holowbark.vpn.VpnState
@@ -106,6 +108,15 @@ fun SplitTunnelScreen(vm: TunnelViewModel, onBack: () -> Unit) {
                             )
                         }
                     },
+                )
+            }
+            item {
+                val lan = subnets.containsAll(LAN_SUBNETS)
+                SwitchRow(
+                    title = stringResource(R.string.split_lan_title),
+                    subtitle = stringResource(R.string.split_lan_subtitle),
+                    checked = lan,
+                    onToggle = { vm.setLanBypassed(!lan) },
                 )
             }
             if (subnets.isEmpty()) {

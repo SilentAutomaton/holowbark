@@ -51,6 +51,10 @@ private const val PROBE_PARALLELISM = 8
 private const val INTERNET_PERMISSION = android.Manifest.permission.INTERNET
 private const val PERMISSION_GRANTED = android.content.pm.PackageManager.PERMISSION_GRANTED
 
+/** The private IPv4 ranges and link-local, in the form [TunnelViewModel.addBypassedSubnet] stores.
+ *  IPv6 link-local needs nothing: its on-link route is more specific than the tunnel's. */
+val LAN_SUBNETS = setOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
+
 /** Yggdrasil keys BLAKE2b with the password, which caps it at the digest size. */
 const val MULTICAST_PASSWORD_MAX = 64
 
@@ -503,6 +507,12 @@ class TunnelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeBypassedSubnet(subnet: String) {
         _bypassedSubnets.value = _bypassedSubnets.value - subnet
+        prefs.bypassedSubnets = _bypassedSubnets.value
+    }
+
+    fun setLanBypassed(on: Boolean) {
+        _bypassedSubnets.value =
+            if (on) _bypassedSubnets.value + LAN_SUBNETS else _bypassedSubnets.value - LAN_SUBNETS
         prefs.bypassedSubnets = _bypassedSubnets.value
     }
 
