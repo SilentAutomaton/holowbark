@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import net.holowbark.R
 import android.content.ClipboardManager
 import android.text.format.DateUtils
+import android.widget.Toast
 import android.text.format.Formatter
 import android.content.Context
 import android.net.Uri
@@ -166,6 +167,35 @@ fun ImportScreen(
 }
 
 private const val STATS_POLL_MS = 1_000L
+
+/** Asks before a config another app sent becomes the server. Shown over any screen. */
+@Composable
+fun OfferedConfDialog(vm: TunnelViewModel) {
+    val offered by vm.offeredConf.collectAsState()
+    val saved by vm.awgConfs.collectAsState()
+    val context = LocalContext.current
+    val o = offered ?: return
+
+    AlertDialog(
+        onDismissRequest = vm::dismissOfferedConf,
+        title = { Text(stringResource(R.string.import_offer_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.import_offer_text, o.config.endpoint))
+                if (o.name in saved) Text(stringResource(R.string.import_offer_replaces, o.name))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                vm.acceptOfferedConf()
+                Toast.makeText(context, R.string.import_done, Toast.LENGTH_SHORT).show()
+            }) { Text(stringResource(R.string.import_offer_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = vm::dismissOfferedConf) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
 
 /** A .conf is a few hundred bytes; anything this large is some other file. */
 internal const val MAX_CONF_BYTES = 64 * 1024

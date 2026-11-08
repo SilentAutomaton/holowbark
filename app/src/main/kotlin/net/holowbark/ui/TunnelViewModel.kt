@@ -188,18 +188,42 @@ class TunnelViewModel(app: Application) : AndroidViewModel(app) {
         activateAwgConfig(config, rawText, name)
     }
 
+    /** The parsed config, or a failure whose message says why the text is not one. */
+    private fun parseConf(text: String): Result<AwgConfig> = try {
+        Result.success(parseAwgConf(text))
+    } catch (e: AwgConfigParseException) {
+        Result.failure(Exception("Invalid .conf: ${e.message}"))
+    } catch (e: Exception) {
+        Result.failure(Exception("Parse error: ${e.message}"))
+    }
+
     /** Saves [text] as the selected server and returns null, or returns why it cannot. */
     fun importConf(text: String, name: String?): String? {
-        val config = try {
-            parseAwgConf(text)
-        } catch (e: AwgConfigParseException) {
-            return "Invalid .conf: ${e.message}"
-        } catch (e: Exception) {
-            return "Parse error: ${e.message}"
-        }
+        val config = parseConf(text).getOrElse { return it.message }
         saveAwgConfig(config, text, name ?: config.endpoint)
         return null
     }
+
+    /** A config another app sent. It waits for the user, so no app can switch the
+     *  server behind their back. */
+    data class OfferedConf(val config: AwgConfig, val text: String, val name: String)
+
+    private val _offeredConf = MutableStateFlow<OfferedConf?>(null)
+    val offeredConf: StateFlow<OfferedConf?> = _offeredConf.asStateFlow()
+
+    /** Holds [text] in [offeredConf] and returns null, or returns why it is not a config. */
+    fun offerConf(text: String, name: String?): String? {
+        val config = parseConf(text).getOrElse { return it.message }
+        _offeredConf.value = OfferedConf(config, text, name ?: config.endpoint)
+        return null
+    }
+
+    fun acceptOfferedConf() {
+        _offeredConf.value?.let { saveAwgConfig(it.config, it.text, it.name) }
+        _offeredConf.value = null
+    }
+
+    fun dismissOfferedConf() { _offeredConf.value = null }
 
     /** Takes effect at the next connect, like every other change to the tunnel. */
     fun selectAwgConf(name: String) {
