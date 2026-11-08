@@ -543,13 +543,13 @@ class TunnelService : VpnService() {
         // Our real overlay address, so replies to connections we start come back here.
         builder.addAddress(yggAddress, 7)
 
-        configureRoutes(builder, peerIps)
+        configureRoutes(builder, peerIps, awgConfig)
         configureDns(builder, awgConfig, preVpnDns, yggMgr)
         applyAppSplit(builder)
         return builder.establish()
     }
 
-    private fun configureRoutes(builder: Builder, peerIps: Set<InetAddress>) {
+    private fun configureRoutes(builder: Builder, peerIps: Set<InetAddress>, awgConfig: AwgConfig?) {
         // A single /128 host route makes Android's resolver issue AAAA queries even
         // with no global IPv6 on the physical network. Without it, .ygg names never
         // resolve. See bionic/libc/dns/net/getaddrinfo.c, the "have IPv6" check.
@@ -558,11 +558,14 @@ class TunnelService : VpnService() {
         // Excluding an IPv6 peer is pointless when the physical network cannot
         // reach IPv6 at all, and costs 128 routes below API 33.
         val physicalHasIPv6 = hasPhysicalIPv6()
-        val bypassed = Prefs.of(this).bypassedSubnets.mapNotNull { text ->
-            parseSubnet(text).also {
-                if (it == null) AppLogger.w(TAG, "Not a subnet, ignored: $text")
-            }
-        }
+        val bypassed = bypassOutside(
+            Prefs.of(this).bypassedSubnets.mapNotNull { text ->
+                parseSubnet(text).also {
+                    if (it == null) AppLogger.w(TAG, "Not a subnet, ignored: $text")
+                }
+            },
+            awgConfig?.let { keptInTunnel(it.address, it.dns) }.orEmpty(),
+        )
         val ipv4Peers = peerIps.filterIsInstance<Inet4Address>()
         val ipv6Peers = peerIps.filterIsInstance<Inet6Address>()
         val ipv4Exclusions: Set<Route> = ipv4Peers.map(::hostRoute).toSet() +

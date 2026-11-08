@@ -37,6 +37,25 @@ fun parseSubnet(text: String): Route? {
     return Route(address.masked(prefix), prefix)
 }
 
+/**
+ * What the server config puts inside the tunnel and a bypassed subnet must not
+ * take out of it: the client's own address prefix and the DNS servers. Without
+ * this, bypassing 10.0.0.0/8 for the local network would send the tunnel's own
+ * DNS server at 10.9.0.1 out of the physical network.
+ */
+fun keptInTunnel(address: String, dns: String?): Set<Route> {
+    // ponytail: AllowedIPs are not read, so a bypass can still cover a narrow
+    // AllowedIPs subnet; read them here if configs with split AllowedIPs show up.
+    val prefixes = address.split(',').mapNotNull { parseSubnet(it) }
+    val dnsHosts = dns.orEmpty().split(',').map { it.trim() }
+        .mapNotNull { parseSubnet("$it/32") ?: parseSubnet("$it/128") }
+    return (prefixes + dnsHosts).toSet()
+}
+
+/** [bypassed] with every route in [kept] cut out of it. */
+fun bypassOutside(bypassed: List<Route>, kept: Set<Route>): List<Route> =
+    bypassed.flatMap { buildRoutesExcluding(listOf(it), kept) }
+
 /** [baseRoutes] minus [excluded], as routes for VpnService.Builder.addRoute. */
 fun buildRoutesExcluding(
     baseRoutes: List<Route>,

@@ -132,4 +132,14 @@ class RouteSplitterTest {
     fun parseSubnet_hostname_returnsNull() {
         assertNull(parseSubnet("example.com/24"))
     }
+
+    @Test
+    fun lanBypass_keepsTheTunnelDnsAndAddressInside() {
+        val lan = listOf("10.0.0.0/8", "192.168.0.0/16").map { parseSubnet(it)!! }
+        val bypass = bypassOutside(lan, keptInTunnel("10.9.0.2/24", "10.9.0.1, example.org"))
+        assertFalse(covers(bypass, InetAddress.getByName("10.9.0.1")))
+        assertFalse(covers(bypass, InetAddress.getByName("10.9.0.200")))
+        assertTrue(covers(bypass, InetAddress.getByName("10.1.2.3")))
+        assertTrue(covers(bypass, InetAddress.getByName("192.168.1.10")))
+    }
 }
