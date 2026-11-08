@@ -75,6 +75,11 @@
     <string name="net_ping_ms">%1$d ms</string>
     <string name="net_ping_timeout">No reply</string>
     <string name="net_checks_offline">Connect first. Both checks go through the mesh.</string>
+    <string name="net_traffic_header">Tunnel traffic</string>
+    <string name="net_traffic">%1$s received · %2$s sent</string>
+    <string name="net_handshake">Last handshake %1$s</string>
+    <string name="net_handshake_none">No handshake yet. The server has not answered.</string>
+    <string name="net_traffic_caption">While traffic flows, the handshake renews every 2 minutes. An older one with traffic flowing means the server stopped answering.</string>
     <string name="net_probe_caption">Asks the server to identify itself over the overlay. It answers without a tunnel, so a reply here with a failing ping means the tunnel is what is broken.</string>
 
     <string name="always_on_title">Always-on VPN</string>

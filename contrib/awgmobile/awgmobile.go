@@ -82,6 +82,30 @@ func (b *Backend) Stop() {
 	b.bind = nil
 }
 
+// Stats returns the peer's rx_bytes, tx_bytes and last_handshake_time_sec lines
+// from the UAPI dump, or "" when the device is stopped. The rest of the dump is
+// left out: it holds the private key.
+func (b *Backend) Stats() string {
+	b.mu.Lock()
+	dev := b.dev
+	b.mu.Unlock()
+	if dev == nil {
+		return ""
+	}
+	dump, err := dev.IpcGet()
+	if err != nil {
+		return ""
+	}
+	var out []string
+	for _, line := range strings.Split(dump, "\n") {
+		if strings.HasPrefix(line, "rx_bytes=") || strings.HasPrefix(line, "tx_bytes=") ||
+			strings.HasPrefix(line, "last_handshake_time_sec=") {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
 // SendPacket delivers a plaintext IP packet into the AWG stack for encryption.
 // The encrypted result is sent via WireGuard to the server.
 func (b *Backend) SendPacket(p []byte) error {

@@ -16,6 +16,7 @@ import net.holowbark.config.AwgConfig
  *     stop()
  *     sendPacket(byte[])   – plaintext in (to be encrypted + sent)
  *     recvPacket(): byte[] – decrypted out (blocking)
+ *     stats(): String      – rx_bytes, tx_bytes, last_handshake_time_sec lines
  *
  *   awgmobile.Awgmobile.buildUAPISettings(
  *     privateKeyHex, publicKeyHex, presharedKeyHex,
@@ -33,6 +34,10 @@ class AwgManager(
 ) {
     companion object {
         private const val TAG = "AwgManager"
+
+        /** The started manager, for the UI to read counters from; null when stopped. */
+        @Volatile var running: AwgManager? = null
+            private set
     }
 
     /**
@@ -60,6 +65,7 @@ class AwgManager(
         try {
             b.start(settings, config.effectiveMtu.toLong())
             backend = b
+            running = this
             lastPacketAt = System.currentTimeMillis()
             onStatusChange(LayerState.STARTING)   // UP only after first decrypted packet
             val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -74,11 +80,15 @@ class AwgManager(
 
     fun stop() {
         activeScope?.cancel(); activeScope = null
+        if (running === this) running = null
         val b = backend ?: return
         backend = null
         try { b.stop() } catch (e: Exception) { AppLogger.w(TAG, "stop: $e") }
         AppLogger.i(TAG, "$protocol stopped")
     }
+
+    fun stats(): AwgStats? =
+        runCatching { backend?.stats() }.getOrNull()?.let(::parseAwgStats)
 
     /** Write a plaintext IP packet into the AWG stack for encryption and sending. */
     fun writePacket(packet: ByteArray) {
@@ -177,4 +187,17 @@ class AwgManager(
         val bytes = Base64.decode(this, Base64.DEFAULT)
         return bytes.joinToString("") { "%02x".format(it) }
     }
+}
+
+/** The device's own counters. [lastHandshakeSec] is Unix time, 0 before the first one. */
+data class AwgStats(val rxBytes: Long, val txBytes: Long, val lastHandshakeSec: Long)
+
+internal fun parseAwgStats(text: String): AwgStats? {
+    if (text.isBlank()) return null
+    val fields = text.lines().associate { it.substringBefore('=') to it.substringAfter('=').toLongOrNull() }
+    return AwgStats(
+        rxBytes = fields["rx_bytes"] ?: 0,
+        txBytes = fields["tx_bytes"] ?: 0,
+        lastHandshakeSec = fields["last_handshake_time_sec"] ?: 0,
+    )
 }

@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.holowbark.R
 import android.content.ClipboardManager
+import android.text.format.DateUtils
+import android.text.format.Formatter
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -46,6 +48,8 @@ import net.holowbark.ui.Hint
 import net.holowbark.ui.SectionHeader
 import net.holowbark.ui.contentWidth
 import net.holowbark.ui.latencyColor
+import kotlinx.coroutines.delay
+import net.holowbark.vpn.AwgManager
 import net.holowbark.vpn.YggNetworkState
 private val SENSITIVE_KEYS = setOf("PrivateKey", "PresharedKey")
 
@@ -160,6 +164,8 @@ fun ImportScreen(
         }
     }
 }
+
+private const val STATS_POLL_MS = 1_000L
 
 /** A .conf is a few hundred bytes; anything this large is some other file. */
 internal const val MAX_CONF_BYTES = 64 * 1024
@@ -423,7 +429,45 @@ private fun ServerChecks(vm: TunnelViewModel) {
             },
         )
         Hint(stringResource(R.string.net_probe_caption))
+        TunnelTraffic()
     }
+}
+
+/** Polled only while the screen shows it: the counters are a look, not a log. */
+@Composable
+private fun TunnelTraffic() {
+    val context = LocalContext.current
+    var stats by remember { mutableStateOf(AwgManager.running?.stats()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            stats = AwgManager.running?.stats()
+            delay(STATS_POLL_MS)
+        }
+    }
+    val s = stats ?: return
+
+    SectionHeader(stringResource(R.string.net_traffic_header))
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+        Text(
+            stringResource(
+                R.string.net_traffic,
+                Formatter.formatShortFileSize(context, s.rxBytes),
+                Formatter.formatShortFileSize(context, s.txBytes),
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            if (s.lastHandshakeSec == 0L) stringResource(R.string.net_handshake_none)
+            else stringResource(
+                R.string.net_handshake,
+                DateUtils.getRelativeTimeSpanString(
+                    s.lastHandshakeSec * 1000, System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
+                ),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    Hint(stringResource(R.string.net_traffic_caption))
 }
 
 @Composable
