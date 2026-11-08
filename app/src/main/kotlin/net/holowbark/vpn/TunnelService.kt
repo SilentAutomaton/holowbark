@@ -126,6 +126,17 @@ class TunnelService : VpnService() {
             putExtra(EXTRA_MULTICAST_PASSWORD, multicastPassword)
         }
 
+        /** A start from the saved config and peers, or null when either is missing.
+         *  With the search on, an empty peer list is fine: the search fills it. */
+        fun savedStartIntent(context: Context): Intent? {
+            val prefs = Prefs.of(context)
+            val awgConf = prefs.awgConf ?: return null
+            val peers = prefs.dialedPeers().toList()
+            if (peers.isEmpty() && !prefs.autoPeerSearch) return null
+            return startIntent(
+                context, peers, awgConf, prefs.yggPrivateKey(), prefs.activeMulticastPassword())
+        }
+
         fun stopIntent(context: Context): Intent =
             Intent(context, TunnelService::class.java).setAction(ACTION_STOP)
     }
@@ -216,8 +227,19 @@ class TunnelService : VpnService() {
             // android.net.VpnService filter, and a sticky restart delivers a null
             // intent. Neither carries a peer list or a config: starting a tunnel
             // from one leaves an empty overlay that swallows the real start as a
-            // duplicate.
-            else -> START_STICKY
+            // duplicate. Always-On starts it the same way, and there no other start
+            // follows, so the saved config and peers are used instead.
+            else -> {
+                val alwaysOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isAlwaysOn
+                val saved = if (alwaysOn) savedStartIntent(this) else null
+                if (saved != null) {
+                    AppLogger.i(TAG, "Started by Always-On — using the saved config")
+                    onStartCommand(saved, flags, startId)
+                } else {
+                    if (alwaysOn) AppLogger.w(TAG, "Started by Always-On with no saved config or peers")
+                    START_STICKY
+                }
+            }
         }
     }
 

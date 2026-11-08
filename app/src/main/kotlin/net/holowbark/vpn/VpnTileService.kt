@@ -72,23 +72,15 @@ class VpnTileService : TileService() {
     }
 
     private fun startVpnOrOpenApp() {
-        val prefs = Prefs.of(this)
-        val awgConf = prefs.awgConf
-        val peers = prefs.dialedPeers().toList()
+        val start = TunnelService.savedStartIntent(this)
         val needsPermission = VpnService.prepare(this) != null
-
-        // A search fills an empty list when the tunnel starts.
-        if (needsPermission || awgConf == null || (peers.isEmpty() && !prefs.autoPeerSearch)) {
-            AppLogger.d(TAG, "Tile: opening app " +
-                "(permission=$needsPermission conf=${awgConf != null} peers=${peers.size})")
+        if (needsPermission || start == null) {
+            AppLogger.d(TAG, "Tile: opening app (permission=$needsPermission saved=${start != null})")
             openApp()
             return
         }
-        AppLogger.d(TAG, "Tile: starting VPN directly (${peers.size} peers)")
-        startForegroundService(
-            TunnelService.startIntent(
-                this, peers, awgConf, prefs.yggPrivateKey(), prefs.activeMulticastPassword())
-        )
+        AppLogger.d(TAG, "Tile: starting VPN directly")
+        startForegroundService(start)
     }
 
     private fun openApp() {
