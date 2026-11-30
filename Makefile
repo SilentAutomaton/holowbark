@@ -31,7 +31,7 @@ ANET_DIR        := $(GOLIBS_DIR)/anet
 AWG_WRAPPER_DIR := $(YGG_DIR)/contrib/awgmobile
 
 YGG_URL         := https://github.com/yggdrasil-network/yggdrasil-go.git
-YGG_REF         := 2527290bfd70776e41763e1a9302736ad9f684f9
+YGG_REF         := v0.5.15
 ANET_URL        := https://github.com/wlynxg/anet.git
 ANET_REF        := v0.0.5
 

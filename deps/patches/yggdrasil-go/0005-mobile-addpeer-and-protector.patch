@@ -20,7 +20,7 @@ under test can link them: AddPeer brings a link up, RemovePeer takes it down for
 good, and a peer dial asks the protector about its socket.
 
 diff --git a/contrib/mobile/mobile.go b/contrib/mobile/mobile.go
-index 9ce73a0..9f3455e 100644
+index 38d1c92..67f2c9f 100644
 --- a/contrib/mobile/mobile.go
 +++ b/contrib/mobile/mobile.go
 @@ -4,7 +4,9 @@ import (
@@ -31,9 +31,9 @@ index 9ce73a0..9f3455e 100644
  	"net"
 +	"net/url"
  	"regexp"
+ 	"runtime/debug"
  	"time"
- 
-@@ -261,6 +263,49 @@ func (m *Yggdrasil) Stop() error {
+@@ -267,6 +269,49 @@ func (m *Yggdrasil) Stop() error {
  	return nil
  }
  
@@ -84,7 +84,7 @@ index 9ce73a0..9f3455e 100644
  func (m *Yggdrasil) RetryPeersNow() {
  	m.core.RetryPeersNow()
 diff --git a/contrib/mobile/mobile_test.go b/contrib/mobile/mobile_test.go
-index 7468929..3db0e9f 100644
+index 856f890..ba9b299 100644
 --- a/contrib/mobile/mobile_test.go
 +++ b/contrib/mobile/mobile_test.go
 @@ -1,8 +1,13 @@
@@ -101,8 +101,8 @@ index 7468929..3db0e9f 100644
  
  	"github.com/gologme/log"
  )
-@@ -26,3 +31,147 @@ func TestStartYggdrasil(t *testing.T) {
- 		t.Fatalf("Failed to stop Yggdrasil: %s", err)
+@@ -52,3 +57,147 @@ func TestSendBufferRejectsBadLength(t *testing.T) {
+ 		t.Fatalf("Send returned unexpected error: %s", err)
  	}
  }
 +

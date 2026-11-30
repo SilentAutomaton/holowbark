@@ -1,11 +1,12 @@
 package net.holowbark.vpn
 
-import android.util.Base64
 import awgmobile.Awgmobile
 import awgmobile.Backend
 import kotlinx.coroutines.*
 import net.holowbark.AppLogger
 import net.holowbark.config.AwgConfig
+import net.holowbark.config.awg3UapiLines
+import net.holowbark.config.base64ToHex
 
 /**
  * Wrapper around amneziawg.aar (gomobile bindings).
@@ -24,7 +25,8 @@ import net.holowbark.config.AwgConfig
  *     jc, jmin, jmax,
  *     s1, s2, s3, s4,
  *     h1, h2, h3, h4,   (String, raw spec)
- *     i1, i2, i3, i4, i5
+ *     i1, i2, i3, i4, i5,
+ *     deviceExtra       (AWG 3 device lines, see awg3UapiLines)
  *   ): String
  */
 class AwgManager(
@@ -158,12 +160,12 @@ class AwgManager(
      * chanBind handles all actual routing — no real UDP socket is opened.
      */
     private fun buildUAPI(c: AwgConfig): String = Awgmobile.buildUAPISettings(
-        c.privateKey.decodeBase64ToHex(),
-        c.publicKey.decodeBase64ToHex(),
-        c.presharedKey?.decodeBase64ToHex() ?: "",
+        base64ToHex(c.privateKey),
+        base64ToHex(c.publicKey),
+        c.presharedKey?.let(::base64ToHex) ?: "",
         c.endpoint,
         c.allowedIPs,
-        (c.persistentKeepalive ?: 0).toLong(),
+        c.persistentKeepalive ?: "",
         (c.jc   ?: 0).toLong(),
         (c.jmin ?: 0).toLong(),
         (c.jmax ?: 0).toLong(),
@@ -180,13 +182,8 @@ class AwgManager(
         c.i3   ?: "",
         c.i4   ?: "",
         c.i5   ?: "",
+        c.awg3UapiLines(),
     )
-
-    // WireGuard UAPI uses lowercase hex keys (32 bytes = 64 hex chars), not base64
-    private fun String.decodeBase64ToHex(): String {
-        val bytes = Base64.decode(this, Base64.DEFAULT)
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
 }
 
 /** The device's own counters. [lastHandshakeSec] is Unix time, 0 before the first one. */

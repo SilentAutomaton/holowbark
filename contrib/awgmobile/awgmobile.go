@@ -18,9 +18,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/amnezia-vpn/amneziawg-go/conn"
-	"github.com/amnezia-vpn/amneziawg-go/device"
-	"github.com/amnezia-vpn/amneziawg-go/tun"
+	"github.com/amnezia-vpn/amneziawg-go/v3/conn"
+	"github.com/amnezia-vpn/amneziawg-go/v3/device"
+	"github.com/amnezia-vpn/amneziawg-go/v3/tun"
 )
 
 // Backend is the gomobile entry type.
@@ -387,11 +387,12 @@ func (e *chanEndpoint) DstToBytes() []byte {
 func BuildUAPISettings(
 	privateKeyHex, publicKeyHex, presharedKeyHex string,
 	endpoint, allowedIPs string,
-	persistentKeepalive int,
+	persistentKeepalive string,
 	jc, jmin, jmax int,
 	s1, s2, s3, s4 int,
 	h1, h2, h3, h4 string,
 	i1, i2, i3, i4, i5 string,
+	deviceExtra string,
 ) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "private_key=%s\n", privateKeyHex)
@@ -447,6 +448,12 @@ func BuildUAPISettings(
 	if i5 != "" {
 		fmt.Fprintf(&sb, "i5=%s\n", i5)
 	}
+	// AWG 3 device keys, already in UAPI form. A blank line would end the config.
+	for _, line := range strings.Split(deviceExtra, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			sb.WriteString(line + "\n")
+		}
+	}
 	// Do NOT put a blank line here: IpcSetOperation treats blank line as end-of-config
 	// and returns before processing the peer section. public_key= signals peer start.
 	fmt.Fprintf(&sb, "public_key=%s\n", publicKeyHex)
@@ -460,8 +467,8 @@ func BuildUAPISettings(
 			fmt.Fprintf(&sb, "allowed_ip=%s\n", cidr)
 		}
 	}
-	if persistentKeepalive > 0 {
-		fmt.Fprintf(&sb, "persistent_keepalive_interval=%d\n", persistentKeepalive)
+	if persistentKeepalive != "" {
+		fmt.Fprintf(&sb, "persistent_keepalive_interval=%s\n", persistentKeepalive)
 	}
 	return sb.String()
 }

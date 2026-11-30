@@ -12,20 +12,20 @@ key once and address the node directly.
   mobile.SendToKey / KeyForAddress / ProbeNode   the three of them, bound for Kotlin
 
 diff --git a/contrib/mobile/mobile.go b/contrib/mobile/mobile.go
-index 72ea7d6..9ce73a0 100644
+index 731b569..38d1c92 100644
 --- a/contrib/mobile/mobile.go
 +++ b/contrib/mobile/mobile.go
-@@ -6,7 +6,9 @@ import (
- 	"encoding/json"
+@@ -7,7 +7,9 @@ import (
  	"net"
  	"regexp"
+ 	"runtime/debug"
 +	"time"
  
 +	iwt "github.com/Arceliar/ironwood/types"
  	"github.com/gologme/log"
  
  	"github.com/yggdrasil-network/yggdrasil-go/src/address"
-@@ -133,6 +135,78 @@ func (m *Yggdrasil) Send(p []byte) error {
+@@ -139,6 +141,78 @@ func (m *Yggdrasil) Send(p []byte) error {
  	return nil
  }
  
@@ -105,18 +105,10 @@ index 72ea7d6..9ce73a0 100644
  func (m *Yggdrasil) SendBuffer(p []byte, length int) error {
  	if m.iprwc == nil {
 diff --git a/src/core/nodeinfo.go b/src/core/nodeinfo.go
-index 698aac7..e7854e7 100644
+index 3e3bdfc..4979c4c 100644
 --- a/src/core/nodeinfo.go
 +++ b/src/core/nodeinfo.go
-@@ -1,6 +1,7 @@
- package core
- 
- import (
-+	"crypto/ed25519"
- 	"encoding/hex"
- 	"encoding/json"
- 	"errors"
-@@ -130,6 +131,20 @@ func (m *nodeinfo) _sendRes(key keyArray) {
+@@ -130,6 +130,20 @@ func (m *nodeinfo) _sendRes(key keyArray) {
  	_, _ = m.proto.core.PacketConn.WriteTo(bs, iwt.Addr(key[:]))
  }
  
@@ -138,10 +130,10 @@ index 698aac7..e7854e7 100644
  
  type GetNodeInfoRequest struct {
 diff --git a/src/ipv6rwc/ipv6rwc.go b/src/ipv6rwc/ipv6rwc.go
-index 59f4f02..bcabc09 100644
+index c1ae2ea..083877e 100644
 --- a/src/ipv6rwc/ipv6rwc.go
 +++ b/src/ipv6rwc/ipv6rwc.go
-@@ -353,6 +353,21 @@ func (rwc *ReadWriteCloser) Subnet() address.Subnet {
+@@ -356,6 +356,21 @@ func (rwc *ReadWriteCloser) Subnet() address.Subnet {
  	return rwc.subnet
  }
  

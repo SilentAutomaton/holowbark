@@ -134,4 +134,27 @@ class AwgConfigTest {
         """.trimIndent()) + "\nPersistentKeepalive = 25")
         assertEquals(original, parseAwgConf(original.toConfString()))
     }
+
+    @Test
+    fun parse_awg3Keys_roundTripAndBecomeUapiLines() {
+        val config = parseAwgConf(minimal.replace("[Peer]", """
+            DisableCookies = true
+            HeaderProtectionKey = $privatePlaceholder
+            ContentPaddingAddition = 8-32
+            RekeyTimeout = 4-6
+
+            [Peer]
+        """.trimIndent()) + "\nPersistentKeepalive = 22-30")
+        assertTrue(config.isAwg)
+        assertEquals("22-30", config.persistentKeepalive)
+        assertEquals(config, parseAwgConf(config.toConfString()))
+        // Order follows AWG3_KEYS, not the file; 43 base64 "A" chars are 32 zero bytes.
+        assertEquals(
+            "header_protection_key=${"0".repeat(64)}\n" +
+                "content_padding_addition=8-32\n" +
+                "disable_cookies=true\n" +
+                "rekey_timeout=4-6\n",
+            config.awg3UapiLines(),
+        )
+    }
 }

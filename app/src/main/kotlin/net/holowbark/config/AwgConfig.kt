@@ -8,6 +8,7 @@ package net.holowbark.config
  * H1-H4 are stored as raw strings to support both fixed values ("N") and
  * range format ("N-M") as defined by the official amneziawg-go UAPI.
  * I1-I5 are obfuscation chain spec strings (e.g. "<r 8><d>").
+ * The AWG 3 keys in [AWG3_KEYS] are kept verbatim in [awg3].
  */
 data class AwgConfig(
     // [Interface]
@@ -35,15 +36,18 @@ data class AwgConfig(
     val i3: String? = null,
     val i4: String? = null,
     val i5: String? = null,
+    // AmneziaWG 3 keys as written in the .conf, in [AWG3_KEYS] order
+    val awg3: Map<String, String> = emptyMap(),
     // [Peer]
     val publicKey: String,
     val presharedKey: String? = null,
     val endpoint: String,
     val allowedIPs: String = "0.0.0.0/0, ::/0",
-    val persistentKeepalive: Int? = null,
+    // "N" or, from AWG 3, a range "N-M"
+    val persistentKeepalive: String? = null,
 ) {
     /** True when the config contains at least one AmneziaWG-specific field. */
-    val isAwg: Boolean get() = jc != null || s1 != null || h1 != null || i1 != null
+    val isAwg: Boolean get() = jc != null || s1 != null || h1 != null || i1 != null || awg3.isNotEmpty()
 
     /** The name shown to the user and written to logs for this config. */
     val protocolName: String get() = if (isAwg) "AmneziaWG" else "WireGuard"
@@ -60,6 +64,29 @@ data class AwgConfig(
         const val DEFAULT_MTU = 1420
     }
 }
+
+/** AmneziaWG 3 [Interface] keys of amneziawg-tools and the UAPI keys they map to. */
+val AWG3_KEYS = linkedMapOf(
+    "HeaderProtectionKey" to "header_protection_key",
+    "ContentPaddingAddition" to "content_padding_addition",
+    "RandomTrailers" to "random_trailers",
+    "DisableCookies" to "disable_cookies",
+    "RekeyAfterTime" to "rekey_after_time",
+    "RekeyTimeout" to "rekey_timeout",
+    "RejectAfterTime" to "reject_after_time",
+    "KeepaliveTimeout" to "keepalive_timeout",
+    "MaxHandshakeAttempts" to "max_handshake_attempts",
+)
+
+/** UAPI device lines for [AwgConfig.awg3]. The header key is base64 in a .conf and hex in UAPI. */
+fun AwgConfig.awg3UapiLines(): String = awg3.entries.joinToString("") { (key, value) ->
+    val v = if (key == "HeaderProtectionKey") base64ToHex(value) else value
+    "${AWG3_KEYS.getValue(key)}=$v\n"
+}
+
+/** WireGuard UAPI takes keys as lowercase hex, a .conf as base64. */
+fun base64ToHex(value: String): String =
+    java.util.Base64.getDecoder().decode(value).joinToString("") { "%02x".format(it) }
 
 class AwgConfigParseException(message: String) : Exception(message)
 
@@ -116,11 +143,12 @@ fun parseAwgConf(text: String): AwgConfig {
         i3                  = map["I3"],
         i4                  = map["I4"],
         i5                  = map["I5"],
+        awg3                = AWG3_KEYS.keys.mapNotNull { k -> map[k]?.let { k to it } }.toMap(),
         publicKey           = map["PublicKey"]  ?: throw AwgConfigParseException("PublicKey missing"),
         presharedKey        = map["PresharedKey"],
         endpoint            = normalizeEndpoint(map["Endpoint"] ?: throw AwgConfigParseException("Endpoint missing")),
         allowedIPs          = map["AllowedIPs"] ?: "0.0.0.0/0, ::/0",
-        persistentKeepalive = map["PersistentKeepalive"]?.toIntOrNull(),
+        persistentKeepalive = map["PersistentKeepalive"],
     )
 }
 
@@ -147,6 +175,7 @@ fun AwgConfig.toConfString(): String = buildString {
     i3?.let   { appendLine("I3 = $it") }
     i4?.let   { appendLine("I4 = $it") }
     i5?.let   { appendLine("I5 = $it") }
+    awg3.forEach { (k, v) -> appendLine("$k = $v") }
     appendLine()
     appendLine("[Peer]")
     appendLine("PublicKey = $publicKey")

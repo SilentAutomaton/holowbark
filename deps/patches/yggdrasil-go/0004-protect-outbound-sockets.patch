@@ -128,10 +128,10 @@ index 0000000..4c62212
 +	require_True(t, dialQUIC(t, core, cfg) != nil)
 +}
 diff --git a/src/core/link_quic.go b/src/core/link_quic.go
-index 99ffdb3..f2480b8 100644
+index 71c3829..6c142a0 100644
 --- a/src/core/link_quic.go
 +++ b/src/core/link_quic.go
-@@ -57,11 +57,25 @@ func (l *linkQUIC) dial(ctx context.Context, url *url.URL, info linkInfo, option
+@@ -61,11 +61,25 @@ func (l *linkQUIC) dial(ctx context.Context, url *url.URL, info linkInfo, option
  		if sni := options.tlsSNI; sni != "" {
  			tlsconfig.ServerName = sni
  		}
