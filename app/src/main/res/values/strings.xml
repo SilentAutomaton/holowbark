@@ -139,6 +139,12 @@
     <string name="server_saved_header">Saved servers</string>
     <string name="server_rename">Rename %1$s</string>
     <string name="server_delete">Delete %1$s</string>
+    <string name="server_view">View config of %1$s</string>
+    <string name="server_no_config">No server yet. Add the .conf file from your WireGuard or AmneziaWG server.</string>
+    <string name="config_show_keys">Show keys</string>
+    <string name="config_show_keys_hint">Anyone who sees the screen can read them. They are hidden again when you close this view.</string>
+    <string name="config_copy">Copy without keys</string>
+    <string name="config_copied">Config copied. The keys are left out.</string>
     <string name="server_rename_title">Rename server</string>
     <string name="server_rename_label">Name</string>
     <string name="server_rename_confirm">Rename</string>

@@ -121,6 +121,12 @@ fun parseAwgConf(text: String): AwgConfig {
         // First occurrence wins (handles multiple [Peer] sections gracefully)
         map.putIfAbsent(key, value)
     }
+    // A config copied with its keys left out still has the lines, so presence is not enough.
+    for (key in listOf("PrivateKey", "PublicKey", "PresharedKey", "HeaderProtectionKey")) {
+        val value = map[key] ?: continue
+        val bytes = runCatching { java.util.Base64.getDecoder().decode(value) }.getOrNull()
+        if (bytes?.size != 32) throw AwgConfigParseException("$key is not a valid key")
+    }
 
     return AwgConfig(
         privateKey          = map["PrivateKey"] ?: throw AwgConfigParseException("PrivateKey missing"),

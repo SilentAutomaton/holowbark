@@ -136,6 +136,16 @@ class AwgConfigTest {
     }
 
     @Test
+    fun parse_keyLeftOutWhenCopied_throws() {
+        try {
+            parseAwgConf(minimal.replace(privatePlaceholder, "[REDACTED]"))
+            throw AssertionError("expected a parse failure for a hidden key")
+        } catch (e: AwgConfigParseException) {
+            assertEquals("PrivateKey is not a valid key", e.message)
+        }
+    }
+
+    @Test
     fun parse_awg3Keys_roundTripAndBecomeUapiLines() {
         val config = parseAwgConf(minimal.replace("[Peer]", """
             DisableCookies = true

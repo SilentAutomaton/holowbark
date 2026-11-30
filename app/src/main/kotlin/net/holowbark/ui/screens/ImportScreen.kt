@@ -2,7 +2,6 @@ package net.holowbark.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
@@ -12,7 +11,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
@@ -25,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
@@ -43,16 +46,19 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import net.holowbark.config.parseAwgConf
-import net.holowbark.config.toConfString
 import net.holowbark.ui.TunnelViewModel
+import net.holowbark.ui.DialogText
 import net.holowbark.ui.Hint
+import net.holowbark.ui.MonospaceLine
 import net.holowbark.ui.SectionHeader
+import net.holowbark.ui.SwitchRow
+import net.holowbark.ui.copyToClipboard
 import net.holowbark.ui.contentWidth
 import net.holowbark.ui.latencyColor
 import kotlinx.coroutines.delay
 import net.holowbark.vpn.AwgManager
 import net.holowbark.vpn.YggNetworkState
-private val SENSITIVE_KEYS = setOf("PrivateKey", "PresharedKey")
+private val SENSITIVE_KEYS = setOf("PrivateKey", "PresharedKey", "HeaderProtectionKey")
 
 private fun redactConfLine(line: String): String {
     val eqIdx = line.indexOf('=')
@@ -70,8 +76,6 @@ fun ImportScreen(
     val context = LocalContext.current
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
     val awgConfig     by vm.awgConfig.collectAsState()
-    val rawConf       by vm.rawConfText.collectAsState()
-    val protocolName = awgConfig?.protocolName ?: "WireGuard"
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -87,7 +91,7 @@ fun ImportScreen(
         AlertDialog(
             onDismissRequest = { errorText = null },
             title = { Text("Import failed") },
-            text  = { Text(msg) },
+            text  = { DialogText(msg) },
             confirmButton = { TextButton(onClick = { errorText = null }) { Text("OK") } },
         )
     }
@@ -125,14 +129,10 @@ fun ImportScreen(
 
                 if (awgConfig == null) {
                     Text(
-                        "No config loaded. Import an AmneziaWG or WireGuard .conf file.\n" +
-                        "AmneziaWG obfuscation params (Jc, Jmin, Jmax, S1, S2, H1–H4) are supported.",
+                        stringResource(R.string.server_no_config),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.outline,
                     )
-                } else {
-                    // Use raw imported text so no fields are lost in round-trip
-                    ConfigCard(rawConf ?: awgConfig!!.toConfString(), Modifier.weight(1f))
                 }
             }
             val columnModifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp)
@@ -142,7 +142,8 @@ fun ImportScreen(
                 // the config into a strip a few lines high.
                 Row(Modifier.fillMaxSize()) {
                     Column(
-                        modifier = Modifier.weight(1f).then(columnModifier),
+                        modifier = Modifier.weight(1f).then(columnModifier)
+                            .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         content = config,
                     )
@@ -155,7 +156,8 @@ fun ImportScreen(
                 }
             } else {
                 Column(
-                    modifier = Modifier.contentWidth().then(columnModifier),
+                    modifier = Modifier.contentWidth().then(columnModifier)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     config()
@@ -180,7 +182,10 @@ fun OfferedConfDialog(vm: TunnelViewModel) {
         onDismissRequest = vm::dismissOfferedConf,
         title = { Text(stringResource(R.string.import_offer_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(stringResource(R.string.import_offer_text, o.config.endpoint))
                 if (o.name in saved) Text(stringResource(R.string.import_offer_replaces, o.name))
             }
@@ -238,15 +243,19 @@ private fun SavedServers(vm: TunnelViewModel) {
     val inUse by vm.awgConfInUse.collectAsState()
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     var switched by rememberSaveable { mutableStateOf(false) }
     if (confs.isEmpty()) return
 
+    viewing?.let { name ->
+        confs[name]?.let { ConfigSheet(name, it, onDismiss = { viewing = null }) }
+    }
     renaming?.let { name -> RenameDialog(name, vm::renameAwgConf, onDone = { renaming = null }) }
     deleting?.let { name ->
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.server_delete_title, name)) },
-            text = { Text(stringResource(R.string.server_delete_text)) },
+            text = { DialogText(stringResource(R.string.server_delete_text)) },
             confirmButton = {
                 TextButton(onClick = { vm.deleteAwgConf(name); deleting = null }) {
                     Text(stringResource(R.string.server_delete_confirm))
@@ -269,6 +278,7 @@ private fun SavedServers(vm: TunnelViewModel) {
                 selected = name == active,
                 deletable = name != inUse,
                 onSelect = { vm.selectAwgConf(name); switched = true },
+                onView = { viewing = name },
                 onRename = { renaming = name },
                 onDelete = { deleting = name },
             )
@@ -286,6 +296,7 @@ private fun ServerRow(
     selected: Boolean,
     deletable: Boolean,
     onSelect: () -> Unit,
+    onView: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -306,6 +317,10 @@ private fun ServerRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        IconButton(onClick = onView) {
+            Icon(Icons.Default.Description, contentDescription = stringResource(R.string.server_view, name),
+                tint = MaterialTheme.colorScheme.outline)
         }
         IconButton(onClick = onRename) {
             Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.server_rename, name),
@@ -360,44 +375,80 @@ private fun RenameDialog(name: String, onRename: (String, String) -> Boolean, on
     )
 }
 
+/** One saved config, read-only. Keys stay hidden unless asked for, and are never copied. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConfigCard(displayText: String, modifier: Modifier) {
-    val lines = remember(displayText) {
-        displayText.lines().map { redactConfLine(it) }
+private fun ConfigSheet(name: String, rawText: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    // Not saveable on purpose: the keys are hidden again every time the sheet opens.
+    var showKeys by remember { mutableStateOf(false) }
+    val redacted = remember(rawText) { rawText.lines().map(::redactConfLine) }
+    val lines = if (showKeys) rawText.lines() else redacted
+    val summary = remember(rawText) {
+        runCatching { parseAwgConf(rawText) }.getOrNull()?.let { "${it.protocolName} · ${it.endpoint}" }
     }
 
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "Current config",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-            HorizontalDivider(thickness = 0.5.dp)
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                items(lines) { line ->
-                    val hScroll = rememberScrollState()
+    // Opened to full height: lying down, half a sheet leaves the config one line.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // The sheet runs under the gesture bar; the last line must clear it.
+    val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // One list, so the header and controls scroll away and leave the config the height.
+        LazyColumn(contentPadding = PaddingValues(bottom = 12.dp + navBar)) {
+            item {
+                Column(Modifier.padding(horizontal = 20.dp)) {
                     Text(
-                        text = line,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        name,
+                        style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
-                        softWrap = false,
-                        color = when {
-                            line.startsWith("[") -> MaterialTheme.colorScheme.primary
-                            line.endsWith("[REDACTED]") -> MaterialTheme.colorScheme.outline
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.horizontalScroll(hScroll),
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
                     )
+                    summary?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+            }
+            item {
+                SwitchRow(
+                    title = stringResource(R.string.config_show_keys),
+                    subtitle = stringResource(R.string.config_show_keys_hint),
+                    checked = showKeys,
+                    onToggle = { showKeys = !showKeys },
+                )
+            }
+            item {
+                OutlinedButton(
+                    onClick = {
+                        context.copyToClipboard(name, redacted.joinToString("\n"))
+                        Toast.makeText(context, R.string.config_copied, Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                ) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.config_copy))
+                }
+                HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp), thickness = 0.5.dp)
+            }
+            items(lines) { line ->
+                MonospaceLine(
+                    text = line,
+                    fontSize = 12.sp,
+                    color = when {
+                        line.startsWith("[") -> MaterialTheme.colorScheme.primary
+                        line.endsWith("[REDACTED]") -> MaterialTheme.colorScheme.outline
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 1.dp),
+                )
             }
         }
     }

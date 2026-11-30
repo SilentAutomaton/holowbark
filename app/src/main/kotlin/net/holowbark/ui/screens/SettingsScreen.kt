@@ -21,6 +21,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.holowbark.R
+import net.holowbark.ui.DialogText
 import net.holowbark.ui.SwitchRow
 import net.holowbark.ui.TunnelViewModel
 import net.holowbark.ui.contentWidth
@@ -154,7 +155,7 @@ private fun IdentityRow(vm: TunnelViewModel) {
             onDismissRequest = { confirming = false },
             title = { Text("Regenerate identity?") },
             text = {
-                Text(
+                DialogText(
                     "Your overlay address is derived from this key, so a new key means " +
                     "a new address — and any server allow-listing the old one stops " +
                     "accepting you until it is updated."

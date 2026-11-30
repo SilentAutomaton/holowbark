@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.holowbark.R
 import net.holowbark.ui.CONTENT_MAX_WIDTH
+import net.holowbark.ui.DialogText
 import net.holowbark.ui.TunnelViewModel
 import kotlinx.coroutines.delay
 import net.holowbark.ui.components.MeshRing
@@ -68,7 +69,7 @@ fun ConnectScreen(
     error?.let { message ->
         AlertDialog(
             onDismissRequest = vm::clearError,
-            text = { Text(message) },
+            text = { DialogText(message) },
             confirmButton = { TextButton(onClick = vm::clearError) { Text("OK") } },
         )
     }

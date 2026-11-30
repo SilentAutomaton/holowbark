@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,6 +93,13 @@ fun MonospaceLine(
         softWrap = false,
         modifier = modifier.horizontalScroll(rememberScrollState()),
     )
+}
+
+/** A dialog's text slot clips what does not fit, so at a large font lying down the
+ *  end of the message is lost. This one scrolls instead. */
+@Composable
+fun DialogText(text: String) {
+    Column(Modifier.verticalScroll(rememberScrollState())) { Text(text) }
 }
 
 @Composable
