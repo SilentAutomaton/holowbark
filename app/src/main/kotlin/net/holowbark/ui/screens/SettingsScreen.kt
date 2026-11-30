@@ -98,7 +98,7 @@ fun SettingsScreen(
                 checked = yggDns,
                 onToggle = vm::toggleYggDns,
             )
-            // Below API 29 the service cannot tell an Always-On start from the others.
+            // Always-On auto-start is tested from API 29 only; TunnelService has the same limit.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) AlwaysOnRow()
             SwitchRow(
                 icon = Icons.Default.Contrast,

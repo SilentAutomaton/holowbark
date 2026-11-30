@@ -223,14 +223,15 @@ class TunnelService : VpnService() {
                 }
                 START_STICKY
             }
-            // Granting VPN consent makes the system start this service on its
-            // android.net.VpnService filter, and a sticky restart delivers a null
-            // intent. Neither carries a peer list or a config: starting a tunnel
-            // from one leaves an empty overlay that swallows the real start as a
-            // duplicate. Always-On starts it the same way, and there no other start
-            // follows, so the saved config and peers are used instead.
+            // Always-On starts this service with the android.net.VpnService action
+            // (Vpn.startAlwaysOnVpn, the only place Android does) and no other start
+            // follows, so the saved config and peers are used. isAlwaysOn cannot tell:
+            // it reads true only once establish() has run. A sticky restart delivers
+            // a null intent and starts nothing; the app or the tile starts the tunnel.
+            // Older versions are untested, so the Settings row and this stay at API 29.
             else -> {
-                val alwaysOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isAlwaysOn
+                val alwaysOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    intent?.action == VpnService.SERVICE_INTERFACE
                 val saved = if (alwaysOn) savedStartIntent(this) else null
                 if (saved != null) {
                     AppLogger.i(TAG, "Started by Always-On — using the saved config")
