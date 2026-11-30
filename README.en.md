@@ -49,8 +49,9 @@ so the transport that carries the tunnel does not run through it.
 
 ## Status and limitations
 
-- **AmneziaWG obfuscation parameters are parsed and passed through, but untested.**
-  Plain WireGuard configs are the tested path.
+- AmneziaWG is tested over Yggdrasil against an amneziawg-go 3.1 server, with
+  junk packets, padding, magic header ranges, header protection, content padding
+  and random trailers. Plain WireGuard configs are tested against wireguard-go.
 - Android 8.0 (API 26) and later. Below API 33 the peer exclusions are expressed as
   split routes, which is slower to set up but works the same.
 - Always-On VPN works from Android 10 (API 29): after a reboot the tunnel starts
@@ -304,7 +305,6 @@ Neither are the Go sources. `make deps` fetches them at the revisions pinned in 
 |---|---|
 | `yggdrasil-go/0001-…` | exports `SendToKey`, `KeyForAddress` and `ProbeNode` to the bindings, so the tunnel can address the server by its key instead of waiting for the address-to-key lookup |
 | `yggdrasil-go/0002-…` | pins the dependencies that `contrib/awgmobile` and gomobile need |
-| `yggdrasil-go/0003-…` | the QUIC link passes a server name to TLS: the peer's host name, or `sni=` when given; `sni=` was ignored on `quic://` before |
 | `yggdrasil-go/0004-…` | every outbound peer socket (`tcp`, `tls`, `ws`, `wss`, `socks`, `quic`) passes through a host callback before it connects, so a link dialled while the tunnel is up can be kept out of it |
 | `yggdrasil-go/0005-…` | the bindings gain `AddPeer` and `RemovePeer`, to change the peers of the running node, and `SetProtector`, the host side of the callback above |
 | `anet/0001-…` | drops a `//go:linkname` pull of Go's private IPv6 zone caches |
